@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeu de Conversation - Pratique du Français</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #020617; 
+            color: #f8fafc; 
+            overflow: hidden;
+            user-select: none;
+            margin: 0;
+            height: 100vh;
+        }
+
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.4;
+            z-index: -1;
+            animation: float 20s infinite alternate ease-in-out;
+        }
+        .blob-1 { background: #e11d48; width: 45vw; height: 45vw; top: -10%; left: -10%; animation-delay: 0s; }
+        .blob-2 { background: #4f46e5; width: 55vw; height: 55vw; bottom: -20%; right: -10%; animation-delay: -5s; animation-duration: 25s; }
+        .blob-3 { background: #0ea5e9; width: 40vw; height: 40vw; top: 30%; left: 40%; animation-delay: -10s; animation-duration: 22s; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(5%, 10%) scale(1.1); }
+            100% { transform: translate(-5%, -5%) scale(0.95); }
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .perspective-1000 { perspective: 1500px; }
+        
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card-inner.is-flipped { transform: rotateY(180deg); }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 1.5rem;
+        }
+        
+        .card-front {
+            z-index: 2;
+            transform: rotateY(0deg); 
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02));
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+            display: flex;
+            flex-direction: column;
+            background: rgba(15, 23, 42, 0.85); 
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .ruler-segment:hover {
+            transform: scaleY(1.4);
+            transition: transform 0.2s;
+            box-shadow: 0 0 15px currentColor;
+        }
+
+        .card-enter {
+            animation: cardPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        }
+        .delay-100 { animation-delay: 100ms; }
+        .delay-200 { animation-delay: 250ms; }
+        .delay-300 { animation-delay: 400ms; }
+
+        @keyframes cardPop {
+            0% { opacity: 0; transform: scale(0.4) translateY(100px) rotate(-10deg); }
+            100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); }
+        }
+
+        .deck-pulse { animation: deckPulse 2s infinite; }
+        @keyframes deckPulse {
+            0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); }
+            70% { box-shadow: 0 0 0 20px rgba(79, 70, 229, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+        }
+
+        .deck-exit {
+            animation: deckOut 0.4s ease-in forwards;
+        }
+        @keyframes deckOut {
+            to { opacity: 0; transform: scale(0.5) translateY(-50px); pointer-events: none; }
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
+    </style>
+</head>
+<body class="flex h-screen antialiased">
+
+    <!-- Fundo Translúcido e Animado -->
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+
+    <!-- Barra Lateral (Ícones e Progresso) -->
+    <aside class="w-32 glass-panel h-full flex flex-col p-4 z-20 border-r border-white/10 items-center">
+        <div class="mb-8 mt-4">
+            <i data-lucide="messages-square" class="w-10 h-10 text-white/50"></i>
+        </div>
+
+        <!-- Painel de Pontuação -->
+        <div class="space-y-6 w-full flex-1 overflow-y-auto" id="mastery-panel">
+            <!-- Gerado via JS -->
+        </div>
+
+        <div class="mt-4 pt-6 border-t border-white/10 w-full flex flex-col items-center">
+            <i data-lucide="award" class="w-6 h-6 text-slate-400 mb-2"></i>
+            <p id="total-xp" class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-indigo-400 drop-shadow-md">0</p>
+        </div>
+    </aside>
+
+    <!-- Área Principal de Jogo -->
+    <main class="flex-1 relative p-6 sm:p-10 z-10 flex flex-col">
+        
+        <!-- Estado 1: O Baralho -->
+        <div id="deck-stage" class="absolute inset-0 flex flex-col items-center justify-center transition-all">
+            <div class="relative cursor-pointer group perspective-1000" onclick="dealCards()">
+                <div class="absolute inset-0 bg-white/5 border border-white/10 rounded-3xl transform rotate-6 translate-x-4 translate-y-2 transition-transform group-hover:rotate-12 group-hover:translate-x-8"></div>
+                <div class="absolute inset-0 bg-white/10 border border-white/20 rounded-3xl transform -rotate-3 -translate-x-2 translate-y-1 transition-transform group-hover:-rotate-6 group-hover:-translate-x-4"></div>
+                
+                <!-- Carta Principal do Baralho -->
+                <div class="w-64 h-80 glass-panel rounded-3xl deck-pulse relative z-10 flex items-center justify-center hover:scale-105 transition-transform border border-white/30 shadow-[0_0_40px_rgba(79,70,229,0.3)]">
+                    <i data-lucide="layers" class="w-24 h-24 text-indigo-300"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estado 2: As Cartas em Fases -->
+        <div id="cards-stage" class="absolute inset-0 hidden items-center justify-center p-8 overflow-x-auto">
+            <div class="flex flex-col xl:flex-row gap-6 lg:gap-8 w-full max-w-7xl mx-auto h-full xl:h-[32rem] items-center justify-center" id="phases-container">
+                <!-- Cartas Injetadas via JS -->
+            </div>
+        </div>
+
+        <!-- Botão pour Próxima Missão (Ícone) -->
+        <button id="next-btn" onclick="resetToDeck()" class="hidden absolute bottom-8 left-1/2 transform -translate-x-1/2 bg-white/10 hover:bg-white/20 text-white border border-white/30 p-5 rounded-full shadow-2xl backdrop-blur-md transition-all hover:scale-110 z-50">
+            <i data-lucide="refresh-cw" class="w-8 h-8"></i>
+        </button>
+
+    </main>
+
+    <!-- Modal de Vitória (Apenas Ícones) -->
+    <div id="win-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex-col items-center justify-center opacity-0 transition-opacity duration-500">
+        <i data-lucide="trophy" class="w-32 h-32 text-amber-400 mb-8 animate-bounce"></i>
+        <button onclick="location.reload()" class="bg-indigo-600 hover:bg-indigo-500 text-white p-6 rounded-full shadow-[0_0_30px_rgba(79,70,229,0.5)] transition-all hover:scale-110">
+            <i data-lucide="rotate-ccw" class="w-10 h-10"></i>
+        </button>
+    </div>
+
+    <script>
+        const DATABASE = [
+            // --- DEBAT (Opinions, goûts, discussions, récits) ---
+            { cat: 'DEBAT', scen: "Léa : « Tu es partie tôt hier soir, tout va bien ? »\nPaul : « Oui, ça va, mais j'ai été un peu fatigué. »", m1: "Pourquoi Léa est-elle partie tôt ? Raconte avec tes mots.", m2: "Qu'est-ce que tu penses de cette situation ? (Utilise : à mon avis, je pense que...)", mod: "À mon avis, Léa a été fatiguée. Je pense que c'est normal de rentrer tôt." },
+            { cat: 'DEBAT', scen: "« Les personnes sont heureuses quand on voit les amis. »", m1: "Es-tu d’accord avec cette phrase ?", m2: "Raconte un bon moment passé avec tes amis récemment (Utilise le passé composé).", mod: "Oui, tout à fait d'accord ! Le week-end dernier, nous sommes sortis en ville." },
+            { cat: 'DEBAT', scen: "Tu parles de tes loisirs et de ta routine sportive.", m1: "Fais-tu du sport ? (Utilise : je fais du / de la...)", m2: "À quelle fréquence pratiques-tu cette activité ? (souvent, parfois, jamais)", mod: "Je fais de la natation. Je pratique souvent, en général tous les matins." },
+            { cat: 'DEBAT', scen: "On discute des signes du zodiaque.", m1: "Quel est ton signe du zodiaque ?", m2: "Quelles sont les qualités et les défauts de ton signe ?", mod: "Moi, je suis Balance. Je suis sociable et équilibré, mais parfois indécis." },
+            { cat: 'DEBAT', scen: "C'est la fin de l'année. On parle des fêtes et traditions.", m1: "Quelle est ta fête préférée (Noël, la Saint-Sylvestre...) et pourquoi ?", m2: "Que fais-tu généralement ce jour-là ?", mod: "J'adore Noël parce qu'on s'offre des cadeaux. D'habitude, on dîne en famille." },
+            { cat: 'DEBAT', scen: "Tu décris ton acteur ou ton actrice préféré(e).", m1: "Comment est-il/elle physiquement ? (cheveux, yeux, taille)", m2: "Parle de sa personnalité avec deux adjectifs.", mod: "Il est grand, il a les cheveux bruns et les yeux verts. Il est très généreux et talentueux." },
+            { cat: 'DEBAT', scen: "Vous parlez des types de séjours de vacances (hôtel, camping, auberge).", m1: "Quel type de séjour préfères-tu ?", m2: "Donne un avantage et un désavantage de ce choix.", mod: "Je préfère l'hôtel. L'avantage, c'est le confort, mais le désavantage, c'est le prix." },
+            { cat: 'DEBAT', scen: "Les habitudes sur Internet et la télévision.", m1: "Que fais-tu souvent sur ton ordinateur ?", m2: "Quel genre d'émission de télé préfères-tu regarder ?", mod: "J'envoie souvent des mails et je télécharge de la musique. À la télé, j'adore les documentaires." },
+
+            // --- COEUR (Émotions, famille, relations, sentiments) ---
+            { cat: 'COEUR', scen: "Julie : « Marc, tu ne me dis pas bonjour, tu es fâché ? »\nMarc : « Non, je suis pressé. »", m1: "Explique ce malentendu. Comment Julie se sent-elle ?", m2: "Que peux-tu dire pour calmer la situation ?", mod: "Julie croit qu'il est en colère. Marc devrait dire : « Désolé, je suis en retard, on se parle après ! »" },
+            { cat: 'COEUR', scen: "Quelqu'un t'a blessé hier avec un commentaire.", m1: "Exprime ton sentiment calmement à cette personne.", m2: "Dis-lui ce que tu as ressenti.", mod: "Je veux te parler. Hier, tu as dit quelque chose, et ça m'a blessé. J'étais très triste." },
+            { cat: 'COEUR', scen: "On annonce une naissance ou un mariage dans ta famille.", m1: "Comment réagis-tu face à cette bonne nouvelle ? (Utilise une expression)", m2: "Que dis-tu pour féliciter la personne ?", mod: "C'est une grande nouvelle ! Quelle surprise ! Félicitations pour le mariage !" },
+            { cat: 'COEUR', scen: "Tu te présentes et tu parles de ta situation de famille.", m1: "Es-tu célibataire, marié(e) ou en couple ?", m2: "As-tu des frères, des sœurs ou des enfants ?", mod: "Je suis célibataire. J'ai un frère aîné, mais je n'ai pas d'enfants." },
+            { cat: 'COEUR', scen: "Un ami ne tient pas sa promesse. Tu es très déçu.", m1: "Qu'est-ce que tu ressens ? (Utilise : tristesse, colère, etc.)", m2: "Que vas-tu lui dire la prochaine fois ?", mod: "Je suis un peu en colère. Je vais lui dire que c'est important de tenir ses promesses." },
+            { cat: 'COEUR', scen: "Tu as un rendez-vous chez le médecin. Tu ne vas pas bien.", m1: "Explique où tu as mal (parties du corps).", m2: "Es-tu fatigué(e) ou épuisé(e) ?", mod: "Bonjour docteur. J'ai mal à la tête et au ventre. Je suis vraiment épuisé(e)." },
+
+            // --- ASTUCE (Grammaire en pratique, conseils, orientations) ---
+            { cat: 'ASTUCE', scen: "Ton ami cherche la cathédrale et la mairie de la ville.", m1: "Indique le chemin en utilisant 'tout droit' et 'tourner'.", m2: "Précise la position (près de, en face de...).", mod: "Allez tout droit, puis tournez à droite. C'est en face de la poste, juste à côté de la banque." },
+            { cat: 'ASTUCE', scen: "Lucas te dit : « Mon chef ne me parle plus depuis une semaine. »", m1: "Donne un conseil à Lucas avec 'tu dois'.", m2: "Donne un autre conseil avec 'il faut'.", mod: "Tu dois lui parler directement. Il faut rester calme et poser la question." },
+            { cat: 'ASTUCE', scen: "C'est décidé, l'année prochaine tu fais le tour du monde !", m1: "Quels pays vas-tu visiter ? (Utilise le futur proche et les prépositions en/au/aux)", m2: "Que dois-tu faire avant le départ ? (Utilise l'impératif)", mod: "Je vais visiter le Brésil et la France. Prépare tes valises et n'oublie pas ton passeport !" },
+            { cat: 'ASTUCE', scen: "Ta sœur est toujours en retard le matin pour aller au travail.", m1: "Parle de sa routine du matin (se réveiller, s'habiller).", m2: "Donne-lui un conseil (Il ne faut pas...).", mod: "Elle se réveille tard, elle s'habille vite. Il ne faut pas s'endormir devant la télé la nuit." },
+            { cat: 'ASTUCE', scen: "Un nouvel étudiant arrive à l'université (à l'accueil).", m1: "Pose des questions pour l'identifier (prénom, nationalité, adresse mail).", m2: "Demande quelle est sa langue maternelle.", mod: "Quel est votre prénom ? Quelle est votre nationalité ? Quelle est votre langue maternelle ?" },
+            { cat: 'ASTUCE', scen: "Vous préparez un voyage en montagne. Tu fais des recommandations.", m1: "Que doivent faire tes amis ? (Utilise l'impératif à la forme 'vous')", m2: "Dis-leur de ne pas s'inquiéter.", mod: "Prenez des vêtements chauds et soyez prudents. Mais ne vous inquiétez pas, tout va bien se passer !" },
+            { cat: 'ASTUCE', scen: "La colocation : on partage les tâches ménagères.", m1: "Explique qui fait quoi (courses, ménage, vaisselle).", m2: "Utilise la négation (ne... pas, ne... jamais).", mod: "Moi, je fais les courses. Toi, tu ne fais jamais le ménage. Il faut changer ça !" },
+
+            // --- ACTION (Situations pratiques, rôle-play, contacts) ---
+            { cat: 'ACTION', scen: "Message de Sophie : « Salut ! On sort prendre un verre demain, tu viens ? »", m1: "Accepte l'invitation avec enthousiasme.", m2: "Demande l'heure et le lieu du rendez-vous.", mod: "Oui, je veux bien ! C'est une super idée. On se retrouve où et à quelle heure ?" },
+            { cat: 'ACTION', scen: "Tu téléphones à une auberge de jeunesse pour réserver.", m1: "Demande une chambre double avec salle de bain.", m2: "Demande le prix et si le petit déjeuner est inclus.", mod: "Je voudrais réserver une chambre double. Quel est le tarif ? Le petit déjeuner est inclus ?" },
+            { cat: 'ACTION', scen: "Tu rencontres un nouvel étudiant en classe.", m1: "Présente-toi et demande ses coordonnées (numéro, mail).", m2: "Demande pourquoi il apprend le français.", mod: "Je m'appelle Alex. Quel est ton numéro de téléphone ? Pourquoi apprends-tu le français ?" },
+            { cat: 'ACTION', scen: "Tu es à une fête, un collègue est seul dans son coin.", m1: "Va lui parler et invite-le à danser ou à boire un verre.", m2: "S'il refuse poliment, que réponds-tu ?", mod: "Salut, tu veux prendre un verre ou danser ? Pas de problème, on reste discuter ici." },
+            { cat: 'ACTION', scen: "Tu appelles un ami mais tu t'es trompé de numéro.", m1: "Demande à parler à une personne précise (Ex: C'est de la part de...).", m2: "Excuse-toi quand tu comprends l'erreur.", mod: "Allô, est-ce que je peux parler à Paul ? Ah, excusez-moi, je me suis trompé de numéro." },
+            { cat: 'ACTION', scen: "Tu rentres de vacances et tu parles à tes collègues.", m1: "Où es-tu allé et comment était le temps ? (Il a fait...)", m2: "Raconte deux actions au passé composé.", mod: "Je suis allé en Espagne, il a fait très chaud. J'ai visité un musée et je me suis baigné." },
+            { cat: 'ACTION', scen: "Tu cherches un emploi ou tu parles de ta profession.", m1: "Quel est ton métier et dans quel secteur travailles-tu ?", m2: "Quelles sont les qualités nécessaires pour ce travail ?", mod: "Je suis informaticien, je travaille pour une grande entreprise. Il faut être organisé et intelligent." }
+        ];
+
+        const CAT_PROPS = {
+            'DEBAT': { icon: 'mic-2', color: 'from-blue-500 to-indigo-600', text: 'text-blue-400' },
+            'COEUR': { icon: 'heart-pulse', color: 'from-pink-500 to-rose-600', text: 'text-pink-400' },
+            'ASTUCE': { icon: 'lightbulb', color: 'from-emerald-400 to-green-600', text: 'text-emerald-400' },
+            'ACTION': { icon: 'zap', color: 'from-amber-400 to-orange-500', text: 'text-amber-400' }
+        };
+
+        let deck = [...DATABASE];
+        let xp = { DEBAT: 0, COEUR: 0, ASTUCE: 0, ACTION: 0 };
+        const MAX_XP_PER_CAT = 500; 
+
+        const RULER_COLORS = [
+            '#ef4444', '#f87171', '#fb923c', '#fbbf24', '#fcd34d', 
+            '#a3e635', '#84cc16', '#4ade80', '#22c55e', '#16a34a'
+        ];
+
+        function init() {
+            shuffleArray(deck);
+            renderSidebar();
+            lucide.createIcons();
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function renderSidebar() {
+            const container = document.getElementById('mastery-panel');
+            container.innerHTML = '';
+            
+            let total = 0;
+
+            Object.keys(CAT_PROPS).forEach(key => {
+                const props = CAT_PROPS[key];
+                const score = xp[key];
+                total += score;
+                const perc = Math.min((score / MAX_XP_PER_CAT) * 100, 100);
+
+                container.innerHTML += `
+                    <div class="flex flex-col items-center w-full group">
+                        <div class="p-3 mb-2 rounded-2xl bg-gradient-to-br ${props.color} shadow-lg shadow-black/20">
+                            <i data-lucide="${props.icon}" class="w-6 h-6 text-white"></i>
+                        </div>
+                        <span class="text-xs font-black text-white/80 mb-2">${score}</span>
+                        <div class="w-full h-1.5 bg-black/40 rounded-full overflow-hidden">
+                            <div class="h-full bg-gradient-to-r ${props.color} transition-all duration-1000 ease-out" style="width:${perc}%"></div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('total-xp').innerText = total;
+            lucide.createIcons();
+        }
+
+        function dealCards() {
+            const deckStage = document.getElementById('deck-stage');
+            deckStage.classList.add('deck-exit');
+
+            setTimeout(() => {
+                deckStage.classList.add('hidden');
+                deckStage.classList.remove('deck-exit');
+                
+                if (deck.length === 0) deck = [...DATABASE];
+                const missionData = deck.pop();
+                
+                renderPhases(missionData);
+                
+                const cardsStage = document.getElementById('cards-stage');
+                cardsStage.classList.remove('hidden');
+                cardsStage.classList.add('flex');
+            }, 400); 
+        }
+
+        function renderPhases(data) {
+            const container = document.getElementById('phases-container');
+            container.innerHTML = '';
+            
+            const props = CAT_PROPS[data.cat];
+
+            let rulerHTML = `<div class="flex w-full h-10 rounded-xl overflow-hidden shadow-inner bg-black/40 mt-5 border border-white/10 gap-0.5">`;
+            RULER_COLORS.forEach((color, i) => {
+                const multiplier = (i + 1) / 10;
+                rulerHTML += `<button onclick="evaluateMission('${data.cat}', ${multiplier})" 
+                                class="ruler-segment flex-1 transition-all hover:scale-y-125" 
+                                style="background-color: ${color}; opacity: 0.9;"></button>`;
+            });
+            rulerHTML += `</div>`;
+
+            const phases = [
+                {
+                    icon: 'book-open',
+                    delayClass: 'delay-100',
+                    content: `
+                        <div class="flex-1 flex flex-col items-center justify-center text-center">
+                            <div class="relative w-full">
+                                <i data-lucide="quote" class="absolute -top-4 -left-2 w-8 h-8 text-white/5"></i>
+                                <p class="text-slate-200 text-base md:text-lg italic leading-relaxed px-4">${data.scen}</p>
+                            </div>
+                        </div>
+                    `,
+                    ttsText: data.scen
+                },
+                {
+                    icon: 'target',
+                    delayClass: 'delay-200',
+                    content: `
+                        <div class="flex-1 flex flex-col justify-center space-y-6">
+                            <div class="bg-white/5 p-4 rounded-2xl border-l-4 border-white/20">
+                                <p class="text-white font-bold text-lg leading-snug">${data.m1}</p>
+                            </div>
+                            <div class="flex items-start space-x-3 bg-${props.color.split(' ')[0].replace('from-','')} p-4 rounded-2xl bg-opacity-10 border border-${props.color.split(' ')[0].replace('from-','')}/30">
+                                <i data-lucide="${props.icon}" class="w-5 h-5 mt-0.5 ${props.text}"></i>
+                                <p class="${props.text} font-semibold text-base leading-snug drop-shadow-md">${data.m2}</p>
+                            </div>
+                        </div>
+                    `,
+                    ttsText: `${data.m1}. ${data.m2}`
+                },
+                {
+                    icon: 'sparkles',
+                    delayClass: 'delay-300',
+                    content: `
+                        <div class="flex-1 flex flex-col justify-between">
+                            <div class="flex flex-col items-center justify-center flex-1">
+                                <p class="text-slate-300 text-sm md:text-base italic font-medium leading-relaxed text-center px-2">"${data.mod}"</p>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-white/10 flex flex-col items-center">
+                                <i data-lucide="bar-chart-2" class="w-5 h-5 text-slate-400 mb-2"></i>
+                                ${rulerHTML}
+                            </div>
+                        </div>
+                    `,
+                    ttsText: `${data.mod}`
+                }
+            ];
+
+            phases.forEach((phase, index) => {
+                const cardId = `phase-${index}`;
+                
+                container.innerHTML += `
+                    <div class="flex-1 h-[26rem] w-full max-w-sm perspective-1000 card-enter ${phase.delayClass}">
+                        <div class="card-inner shadow-2xl rounded-3xl" id="${cardId}">
+                            
+                            <!-- FRENTE -->
+                            <div class="card-front flex flex-col items-center justify-center cursor-pointer hover:border-white/40 transition-all shadow-xl group" onclick="flipCard('${cardId}')">
+                                <div class="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center border border-white/20 group-hover:scale-110 transition-transform">
+                                    <i data-lucide="${phase.icon}" class="w-10 h-10 text-slate-400"></i>
+                                </div>
+                            </div>
+
+                            <!-- VERSO -->
+                            <div class="card-back p-6 flex flex-col">
+                                <div class="flex justify-between items-center mb-6 pb-4 border-b border-white/10">
+                                    <div class="p-2 rounded-full border border-white/20 bg-white/5 ${props.text}">
+                                        <i data-lucide="${phase.icon}" class="w-5 h-5"></i>
+                                    </div>
+                                    <button onclick="readCard(event, \`${phase.ttsText.replace(/"/g, '&quot;')}\`)" class="text-slate-400 hover:text-white transition-colors p-2 bg-white/5 rounded-full">
+                                        <i data-lucide="volume-2" class="w-5 h-5"></i>
+                                    </button>
+                                </div>
+                                ${phase.content}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            lucide.createIcons();
+        }
+
+        function flipCard(cardId) {
+            document.getElementById(cardId).classList.add('is-flipped');
+        }
+
+        function evaluateMission(category, multiplier) {
+            const earnedXP = Math.floor(50 * multiplier);
+            xp[category] += earnedXP;
+            
+            renderSidebar();
+
+            const btn = document.getElementById('next-btn');
+            btn.classList.remove('hidden');
+
+            checkWinCondition();
+        }
+
+        function resetToDeck() {
+            const cardsStage = document.getElementById('cards-stage');
+            const deckStage = document.getElementById('deck-stage');
+            const btn = document.getElementById('next-btn');
+
+            btn.classList.add('hidden');
+            cardsStage.classList.add('hidden');
+            cardsStage.classList.remove('flex');
+
+            deckStage.classList.remove('hidden');
+        }
+
+        function checkWinCondition() {
+            let win = true;
+            Object.keys(xp).forEach(k => {
+                if (xp[k] < MAX_XP_PER_CAT) win = false;
+            });
+
+            if (win) {
+                setTimeout(() => {
+                    const modal = document.getElementById('win-modal');
+                    modal.classList.remove('hidden');
+                    modal.classList.add('flex');
+                    setTimeout(() => modal.classList.remove('opacity-0'), 10);
+                }, 800);
+            }
+        }
+
+        function readCard(e, text) {
+            e.stopPropagation();
+            window.speechSynthesis.cancel();
+            const ut = new SpeechSynthesisUtterance(text);
+            ut.lang = 'fr-FR';
+            ut.rate = 0.95;
+            window.speechSynthesis.speak(ut);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
